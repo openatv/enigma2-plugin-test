@@ -186,8 +186,15 @@ def runTour(session, remaining):
         return
     healSession(session)
     name, cls, args, kwargs = remaining.pop(0)
+    advanced = [False]
+
+    def advanceOnce():
+        if not advanced[0]:
+            advanced[0] = True
+            runTour(session, remaining)
+
     try:
-        scr = session.openWithCallback(lambda *closeArgs: runTour(session, remaining), cls, *args, **kwargs)
+        scr = session.openWithCallback(lambda *closeArgs: advanceOnce(), cls, *args, **kwargs)
     except Exception:
         # Log to a separate file, not stdout/enigma2.log: many screens are expected
         # to fail on a given enigma2 build (missing plugin, older/newer core API, ...)
@@ -197,12 +204,23 @@ def runTour(session, remaining):
             print_exc(file=failuresLog)
             failuresLog.write("\n")
         healSession(session)
-        runTour(session, remaining)
+        advanceOnce()
         return
 
     def afterRender():
         system(f"import -window root {join(SHOTS_DIR, name)}.png")
         scr.close()
+        # Watchdog: Screen.execBegin() only sets self.execing = True at the very
+        # end, and bails out early (leaving it False forever) if the screen's own
+        # component init changes session.current_dialog along the way. When that
+        # happens, Screen.close() silently no-ops instead of calling
+        # session.close() (never fires our openWithCallback callback), which
+        # would hang the whole tour. Force progress if that callback doesn't
+        # show up within a grace period.
+        global timer
+        timer = eTimer()
+        timer.callback.append(lambda: (healSession(session), advanceOnce()))
+        timer.start(3000, True)
 
     timer = eTimer()
     timer.callback.append(afterRender)
