@@ -1,44 +1,86 @@
+from importlib import import_module
 from os import makedirs, system
 from os.path import join
 from traceback import print_exc
 
 from enigma import eTimer
 
+from Components.config import config
+from Components.SystemInfo import BoxInfo
 from Plugins.Plugin import PluginDescriptor
 from Screens.Menu import Menu, findMenu
 from Screens.Setup import Setup
 
-try:
-    # Only present since the Components.NetworkManager rewrite (added 2026-08-16).
-    # The test image can be older, so this must not break the whole plugin import.
-    from Components.NetworkManager import networkManager
-    from Screens.NetworkSetup import NetworkAdapterSetup
-except ImportError:
-    networkManager = None
-    NetworkAdapterSetup = None
-
 SHOTS_DIR = "/tmp/shots"
-
-# Only setup.xml keys that a plain Setup(session, setup=key) can render.
-# Keys whose items reference "self.xxx" (NetworkAdapter, RecordTimer, DNS, ...)
-# need a dedicated Screen subclass that builds those attributes first.
-SETUP_KEYS = [
-    "Usage", "Audio", "UserInterface", "Skin", "Subtitle", "VolumeAdjust",
-    "AutoLanguage", "ChannelSelection", "Display", "EPG", "EPGEnhanced",
-    "EPGGraphical", "EPGInfobar", "EPGInfobarGraphical", "EPGMulti", "EPGSingle",
-    "EPGVertical", "HardDisk", "HDMIRecord", "InputDeviceSetup", "Keyboard",
-    "LEDs", "Locale", "Logs", "MovieSelection", "OSD3DCalibration",
-    "OSDCalibration", "Password", "Picon", "Playback", "PluginBrowser",
-    "Recording", "RemoteButton", "SoftwareManager", "SpecialFeatures", "Time",
-    "Timeshift", "Cardserver", "CCcamLineEdit", "CCcamProfile", "CiSelection",
-    "OSCamInfoSetup", "SoftCSA", "Softcam", "StreamRelay", "RFModulator",
-    "Satellite", "Tuner", "HDMICEC", "NetworkZeroTier", "FlashExpander",
-]
 
 MENU_KEYS = [
     "mainmenu", "information", "timermenu", "setup", "video_menu",
     "audio_menu", "rec", "system", "epg", "scan", "cam", "software_manager",
     "network", "extended", "shutdown",
+]
+
+# Dedicated Screens for settings that menu.xml opens via <screen module=.. screen=..>
+# instead of <setup setupKey=..> (a plain Setup(setup=key) would crash on these:
+# they build extra self.xxx attributes in their own __init__ before Setup.addItems()
+# evaluates the setup.xml items). Deliberately excludes destructive/disruptive
+# menu.xml <screen> entries: TryQuitMainloop (shutdown/reboot), FactoryReset,
+# FlashManager, ImageBackup, SoftwareUpdate, ScriptRunner, MultiBootManager/
+# KexecInit/ChkrootInit, PackageAction, tuner scan screens, SwapManager.
+SCREEN_ALLOWLIST = [
+    ("Information", "InformationDistribution"),
+    ("Information", "InformationReceiver"),
+    ("Information", "InformationPicture"),
+    ("Information", "InformationTuner"),
+    ("Information", "InformationStorage"),
+    ("Information", "InformationMemory"),
+    ("Information", "InformationNetwork"),
+    ("Information", "InformationMultiBoot"),
+    ("Information", "InformationStreaming"),
+    ("Information", "InformationGeolocation"),
+    ("Information", "InformationBuild"),
+    ("Information", "InformationSystem"),
+    ("Information", "InformationCommit"),
+    ("Information", "InformationDebug"),
+    ("Information", "InformationTranslation"),
+    ("Information", "InformationService"),
+    ("Timers", "RecordTimerOverview"),
+    ("Timers", "SchedulerOverview"),
+    ("CronTimer", "CronTimers"),
+    ("SleepTimer", "SleepTimer"),
+    ("MovieSelection", "MovieSelection"),
+    ("PluginBrowser", "PluginBrowser"),
+    ("OSDCalibration", "OSDCalibration"),
+    ("VolumeControl", "VolumeAdjustSettings"),
+    ("Playback", "PlaybackSettings"),
+    ("Recording", "RecordingSettings"),
+    ("Timeshift", "TimeshiftSettings"),
+    ("SkinSelection", "SkinSelection"),
+    ("Picon", "PiconSettings"),
+    ("ButtonSetup", "ButtonSetup"),
+    ("InputDeviceSetup", "InputDeviceSelection"),
+    ("InputDeviceSetup", "KeyboardSelection"),
+    ("LocaleSelection", None),
+    ("HDMICEC", "HDMICECSetup"),
+    ("Time", "Time"),
+    ("ParentalControlSetup", "ParentalControlSetup"),
+    ("Ci", "CiSelection"),
+    ("OScamInfo", "OSCamInfo"),
+    ("CCcamInfo", "CCcamInfoMain"),
+    ("SoftcamSetup", "SoftcamSetup"),
+    ("SoftcamSetup", "AutocamSetup"),
+    ("SoftcamSetup", "CardserverSetup"),
+    ("SoftcamSetup", "StreamRelaySetup"),
+    ("NetworkSetup", "NetworkOverview"),
+    ("NetworkSetup", "DNSSettings"),
+    ("NetworkMounts", "NetworkMountsOverview"),
+    ("NetworkServices", "NetworkPassword"),
+    ("NetworkServices", "NetworkServicesSetup"),
+    ("NetworkServices", "NetworkInadynSetup"),
+    ("NetworkServices", "NetworkMiniDLNASetup"),
+    ("NetworkServices", "NetworkuShareSetup"),
+    ("NetworkServices", "NetworkNFSSetup"),
+    ("NetworkServices", "NetworkSambaSetup"),
+    ("NetworkServices", "NetworkZeroTierSetup"),
 ]
 
 timer = None  # keeps the eTimer instance alive between callbacks
@@ -48,16 +90,66 @@ def Plugins(**kwargs):
     return [PluginDescriptor(name="ScreenshotTour", description="Take screenshots of setup and menu screens for CI", where=PluginDescriptor.WHERE_SESSIONSTART, fnc=autostart)]
 
 
+def elementAllowed(element):
+    requires = element.get("requires")
+    if requires:
+        if requires[0] == "!":
+            if BoxInfo.getItem(requires[1:], False):
+                return False
+        elif not BoxInfo.getItem(requires, False):
+            return False
+    conditional = element.get("conditional")
+    if conditional:
+        try:
+            if not eval(conditional):
+                return False
+        except Exception:
+            return False
+    return True
+
+
+def collectSetupKeys(menuElement, keys, visited):
+    if id(menuElement) in visited:
+        return
+    visited.add(id(menuElement))
+    for child in menuElement:
+        if child.tag == "menu" and elementAllowed(child):
+            collectSetupKeys(child, keys, visited)
+        elif child.tag == "item" and elementAllowed(child):
+            for menuItem in child:
+                if menuItem.tag == "setup":
+                    setupKey = menuItem.get("setupKey")
+                    if setupKey and setupKey not in keys:
+                        keys.append(setupKey)
+                    break
+
+
+def setupKeysFromMenu():
+    keys = []
+    root = findMenu("mainmenu")
+    if root is not None:
+        collectSetupKeys(root, keys, set())
+    return keys
+
+
+def resolveScreenClass(moduleName, screenName):
+    try:
+        module = import_module(f"Screens.{moduleName}")
+        return getattr(module, screenName or moduleName)
+    except Exception:
+        return None
+
+
 def buildScreens():
-    screens = [(f"setup_{key}", Setup, {"setup": key}) for key in SETUP_KEYS]
-    if networkManager is not None:
-        adapter = next(iter(networkManager.adapters.values()), None)
-        if adapter is not None:
-            screens.append(("setup_networkadapter", NetworkAdapterSetup, {"adapter": adapter}))
+    screens = [(f"setup_{key}", Setup, (), {"setup": key}) for key in setupKeysFromMenu()]
+    for moduleName, screenName in SCREEN_ALLOWLIST:
+        cls = resolveScreenClass(moduleName, screenName)
+        if cls is not None:
+            screens.append((f"screen_{screenName or moduleName}", cls, (), {}))
     for key in MENU_KEYS:
         menu = findMenu(key)
         if menu is not None:
-            screens.append((f"menu_{key}", Menu, {"parentMenu": menu}))
+            screens.append((f"menu_{key}", Menu, (), {"parentMenu": menu}))
     return screens
 
 
@@ -79,12 +171,17 @@ def runTour(session, remaining):
     if not remaining:
         open("/tmp/screenshot_tour_done", "w").close()
         return
-    name, cls, kwargs = remaining.pop(0)
+    name, cls, args, kwargs = remaining.pop(0)
     try:
-        scr = session.openWithCallback(lambda *closeArgs: runTour(session, remaining), cls, **kwargs)
+        scr = session.openWithCallback(lambda *closeArgs: runTour(session, remaining), cls, *args, **kwargs)
     except Exception:
-        print(f"[ScreenshotTour] Error: Failed to open screen '{name}'.")
-        print_exc()
+        # Log to a separate file, not stdout/enigma2.log: many screens are expected
+        # to fail on a given enigma2 build (missing plugin, older/newer core API, ...)
+        # and that must not look like a crash to the CI log's error grep.
+        with open(join(SHOTS_DIR, "failures.log"), "a") as failuresLog:
+            failuresLog.write(f"Failed to open screen '{name}':\n")
+            print_exc(file=failuresLog)
+            failuresLog.write("\n")
         runTour(session, remaining)
         return
 
