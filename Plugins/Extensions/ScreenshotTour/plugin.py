@@ -166,13 +166,26 @@ def autostart(reason, session=None, **kwargs):
         timer.start(5000, True)
 
 
+def healSession(session):
+    # Session.open() refuses to open anything while dialog_stack is non-empty
+    # and in_exec is False ("Modal open are allowed only from a screen which is
+    # modal!"). That exact state is what's left behind whenever a screen raised
+    # inside its own __init__: pushCurrent() already ran (pushing the previous
+    # dialog and clearing in_exec) before the exception hit, so the matching
+    # execBegin()/pop never happened. Left alone this blocks every later
+    # session.open() call, forever. popCurrent() restores the previous dialog
+    # and re-enters it (setting in_exec back to True), undoing exactly that.
+    while session.dialog_stack and not session.in_exec:
+        session.popCurrent()
+
+
 def runTour(session, remaining):
     global timer
     if not remaining:
         open("/tmp/screenshot_tour_done", "w").close()
         return
+    healSession(session)
     name, cls, args, kwargs = remaining.pop(0)
-    stackDepthBefore = len(session.dialog_stack)
     try:
         scr = session.openWithCallback(lambda *closeArgs: runTour(session, remaining), cls, *args, **kwargs)
     except Exception:
@@ -183,14 +196,7 @@ def runTour(session, remaining):
             failuresLog.write(f"Failed to open screen '{name}':\n")
             print_exc(file=failuresLog)
             failuresLog.write("\n")
-        # A screen that raised inside its own __init__ leaves Session.open()'s
-        # pushCurrent() unbalanced (it ran before the exception; the matching
-        # execBegin()/pop never happens), which would otherwise permanently
-        # block every later session.open() call with "Modal open are allowed
-        # only from a screen which is modal!". Pop back to the depth we had
-        # before this attempt to restore a consistent session state.
-        while len(session.dialog_stack) > stackDepthBefore:
-            session.popCurrent()
+        healSession(session)
         runTour(session, remaining)
         return
 
