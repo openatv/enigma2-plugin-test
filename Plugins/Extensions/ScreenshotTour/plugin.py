@@ -172,6 +172,7 @@ def runTour(session, remaining):
         open("/tmp/screenshot_tour_done", "w").close()
         return
     name, cls, args, kwargs = remaining.pop(0)
+    stackDepthBefore = len(session.dialog_stack)
     try:
         scr = session.openWithCallback(lambda *closeArgs: runTour(session, remaining), cls, *args, **kwargs)
     except Exception:
@@ -182,6 +183,14 @@ def runTour(session, remaining):
             failuresLog.write(f"Failed to open screen '{name}':\n")
             print_exc(file=failuresLog)
             failuresLog.write("\n")
+        # A screen that raised inside its own __init__ leaves Session.open()'s
+        # pushCurrent() unbalanced (it ran before the exception; the matching
+        # execBegin()/pop never happens), which would otherwise permanently
+        # block every later session.open() call with "Modal open are allowed
+        # only from a screen which is modal!". Pop back to the depth we had
+        # before this attempt to restore a consistent session state.
+        while len(session.dialog_stack) > stackDepthBefore:
+            session.popCurrent()
         runTour(session, remaining)
         return
 
