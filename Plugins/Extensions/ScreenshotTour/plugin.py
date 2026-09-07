@@ -9,6 +9,7 @@ from Components.config import config
 from Components.SystemInfo import BoxInfo
 from Plugins.Plugin import PluginDescriptor
 from Screens.Menu import Menu, findMenu
+from Screens.MessageBox import MessageBox
 from Screens.Setup import Setup
 
 SHOTS_DIR = "/tmp/shots"
@@ -183,6 +184,22 @@ def runTour(session, remaining):
     global timer
     if not remaining:
         open("/tmp/screenshot_tour_done", "w").close()
+        return
+    if session.in_exec and isinstance(session.current_dialog, MessageBox):
+        # A screen's own exit path, or an unrelated background notification,
+        # can pop a MessageBox on top of the tour. Dismiss it and wait a
+        # mainloop tick before opening the next screen: session.close() just
+        # (re-)starts the session's single shared one-shot delay_timer, so
+        # closing this MessageBox and immediately opening the next screen
+        # would race the two close events against that same timer instead of
+        # letting this one's processDelay() actually run first.
+        try:
+            session.current_dialog.close(False)
+        except Exception:
+            pass
+        timer = eTimer()
+        timer.callback.append(lambda: runTour(session, remaining))
+        timer.start(300, True)
         return
     healSession(session)
     name, cls, args, kwargs = remaining.pop(0)
