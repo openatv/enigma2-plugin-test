@@ -142,7 +142,12 @@ def resolveScreenClass(moduleName, screenName):
 
 
 def buildScreens():
-    screens = [(f"setup_{key}", Setup, (), {"setup": key}) for key in setupKeysFromMenu()]
+    # Positional args everywhere: upstream itself always opens these screens
+    # positionally (e.g. session.open(Setup, "Usage"), openWithCallback(cb,
+    # Menu, menu)), never via keyword. Constructor parameter names (setup=,
+    # parentMenu=, ...) are not stable across enigma2 versions/forks, so
+    # keyword args are the fragile choice here, not the safe one.
+    screens = [(f"setup_{key}", Setup, (key,), {}) for key in setupKeysFromMenu()]
     for moduleName, screenName in SCREEN_ALLOWLIST:
         cls = resolveScreenClass(moduleName, screenName)
         if cls is not None:
@@ -150,7 +155,7 @@ def buildScreens():
     for key in MENU_KEYS:
         menu = findMenu(key)
         if menu is not None:
-            screens.append((f"menu_{key}", Menu, (), {"parentMenu": menu}))
+            screens.append((f"menu_{key}", Menu, (menu,), {}))
     return screens
 
 
