@@ -24,7 +24,7 @@ HERO = {
     'xml': """<ePixmap position="0,0" size="e,e" pixmap="backdrop.jpg" scale="scale" />
 <widget name="signal" position="e-150,40" size="110,110" orientation="orCircular" foregroundColor="#00FFE600" borderColor="#60FFFFFF" ringWidth="12" transparent="1" />
 <eLabel position="e-150,40" size="110,110" text="78%" font="Bold;28" horizontalAlignment="center" verticalAlignment="center" transparent="1" />
-<eRectangle position="0,e-230" size="e,230" backgroundGradient="#FF000000,#30000000,vertical" />
+<eRectangle position="0,e-230" size="e,230" backgroundColor="#FF000000,#30000000,vertical,1" />
 <ePixmap position="50,e-185" size="170,102" pixmap="logo.png" alphatest="blend" scale="keepAspect" />
 <eLabel position="250,e-190" size="700,52" text="101  Channel One HD" font="Bold;40" foregroundColor="#00FFFFFF" transparent="1" />
 <eLabel position="e-220,e-190" size="170,52" text="20:15" font="Regular;40" horizontalAlignment="right" transparent="1" />
@@ -125,12 +125,12 @@ SECTIONS = [
                     ('borderColor / borderWidth', 'Border around the widget'),
                     ('widgetBorderColor / widgetBorderWidth', 'Border drawn inside the widget'),
                     ('cornerRadius', 'N or N;topLeft,topRight,… also top, bottom, left, right'),
-                    ('backgroundGradient', 'start[,center],end,horizontal|vertical'),
+                    ('backgroundColor', 'A gradient: start[,center],end,horizontal|vertical[,alphablend]'),
                 ],
                 'xml': """<eLabel position="20,20" size="290,60" text="Bordered box" font="Regular;22" backgroundColor="#00222222" borderColor="#00888888" borderWidth="2" cornerRadius="6" horizontalAlignment="center" verticalAlignment="center" />
 <eLabel position="330,20" size="290,60" text="12;topLeft,topRight" font="Regular;20" backgroundColor="#00333333" borderColor="#00AAAAAA" borderWidth="1" cornerRadius="12;topLeft,topRight" horizontalAlignment="center" verticalAlignment="center" />
 <eLabel position="20,110" size="290,60" text="Inner border" font="Regular;22" backgroundColor="#00111111" widgetBorderColor="#004488FF" widgetBorderWidth="2" cornerRadius="8" horizontalAlignment="center" verticalAlignment="center" />
-<eLabel position="330,110" size="290,60" text="Gradient background" font="Regular;22" backgroundGradient="#00224466,#00336699,horizontal" cornerRadius="30" horizontalAlignment="center" verticalAlignment="center" />""",
+<eLabel position="330,110" size="290,60" text="Gradient background" font="Regular;22" backgroundColor="#00224466,#00336699,horizontal" cornerRadius="30" horizontalAlignment="center" verticalAlignment="center" />""",
             },
             {
                 'id': 'elabel-4',
@@ -203,7 +203,7 @@ SECTIONS = [
                 'h': 260,
                 'attrs': [
                     ('cornerRadius', 'N or N;corners'),
-                    ('backgroundGradient', 'Two or three colours and a direction'),
+                    ('backgroundColor', 'Two or three colours and a direction make a gradient'),
                     ('borderColor / borderWidth', 'Frame around the shape'),
                 ],
                 'xml': """<eRectangle position="20,20" size="100,100" backgroundColor="blue" cornerRadius="10;topLeft" />
@@ -213,9 +213,9 @@ SECTIONS = [
 <eRectangle position="500,20" size="100,100" backgroundColor="blue" cornerRadius="50" />
 <eRectangle position="20,140" size="100,100" backgroundColor="blue" borderColor="red" borderWidth="4" />
 <eRectangle position="140,140" size="100,100" backgroundColor="blue" borderColor="red" borderWidth="4" cornerRadius="10" />
-<eRectangle position="260,140" size="100,100" backgroundGradient="blue,red,horizontal" cornerRadius="10" />
-<eRectangle position="380,140" size="100,100" backgroundGradient="blue,yellow,red,vertical" cornerRadius="10" />
-<eRectangle position="500,140" size="100,100" backgroundGradient="blue,red,horizontal" borderColor="red" borderWidth="4" cornerRadius="50" />""",
+<eRectangle position="260,140" size="100,100" backgroundColor="blue,red,horizontal" cornerRadius="10" />
+<eRectangle position="380,140" size="100,100" backgroundColor="blue,yellow,red,vertical" cornerRadius="10" />
+<eRectangle position="500,140" size="100,100" backgroundColor="blue,red,horizontal" borderColor="red" borderWidth="4" cornerRadius="50" />""",
             },
             {
                 'id': 'erectangle-2',
@@ -271,7 +271,7 @@ SECTIONS = [
                     ('cornerRadius', 'Rounds the picture'),
                     ('borderColor / borderWidth', 'Frame around the picture'),
                 ],
-                'xml': """<eRectangle position="0,0" size="e,e" backgroundGradient="#00203040,#00402030,horizontal" />
+                'xml': """<eRectangle position="0,0" size="e,e" backgroundColor="#00203040,#00402030,horizontal" />
 <ePixmap position="20,10" size="185,278" pixmap="poster.jpg" scale="keepAspect" cornerRadius="12" />
 <ePixmap position="225,10" size="185,278" pixmap="poster.jpg" scale="keepAspect" cornerRadius="12" borderColor="#00FFE600" borderWidth="4" />
 <ePixmap position="430,90" size="190,114" pixmap="logo.png" alphatest="blend" scale="keepAspect" />""",
@@ -389,11 +389,11 @@ SECTIONS = [
                     ('position (child)', 'left, right, center, optionally ,y'),
                 ],
                 'xml': """<panel position="10,10" size="620,100" layout="horizontal" spacing="10">
-	<eLabel position="left" size="110,40" text="Left" backgroundColor="#0044CC66" foregroundColor="#00000000" horizontalAlignment="center" verticalAlignment="center" />
-	<eLabel position="left,50" size="140,40" text="Inner left" backgroundColor="#00E63946" horizontalAlignment="center" verticalAlignment="center" />
-	<eLabel position="right" size="110,40" text="Right" backgroundColor="#0044CC66" foregroundColor="#00000000" horizontalAlignment="center" verticalAlignment="center" />
-	<eLabel position="right,50" size="140,40" text="Inner right" backgroundColor="#00E63946" horizontalAlignment="center" verticalAlignment="center" />
-	<eLabel position="center,25" size="160,40" text="Center" backgroundColor="#00FFE600" foregroundColor="#00000000" horizontalAlignment="center" verticalAlignment="center" />
+	<eLabel position="left" size="110,40" text="Left box" font="Regular;20" backgroundColor="#0044CC66" foregroundColor="#00000000" horizontalAlignment="center" verticalAlignment="center" />
+	<eLabel position="left,50" size="140,40" text="Inner left box" font="Regular;20" backgroundColor="#00E63946" horizontalAlignment="center" verticalAlignment="center" />
+	<eLabel position="right" size="110,40" text="Right box" font="Regular;20" backgroundColor="#0044CC66" foregroundColor="#00000000" horizontalAlignment="center" verticalAlignment="center" />
+	<eLabel position="right,50" size="140,40" text="Inner right box" font="Regular;20" backgroundColor="#00E63946" horizontalAlignment="center" verticalAlignment="center" />
+	<eLabel position="center,25" size="160,40" text="Centered box" font="Regular;20" backgroundColor="#00FFE600" foregroundColor="#00000000" horizontalAlignment="center" verticalAlignment="center" />
 </panel>""",
             },
             {
@@ -406,11 +406,11 @@ SECTIONS = [
                     ('position (child)', 'top, bottom, center, optionally x,'),
                 ],
                 'xml': """<panel position="10,10" size="620,210" layout="vertical" spacing="8">
-	<eLabel position="top" size="220,40" text="Top" backgroundColor="#0044CC66" foregroundColor="#00000000" padding="10" verticalAlignment="center" />
-	<eLabel position="40,top" size="220,40" text="Inner top" backgroundColor="#00E63946" padding="10" verticalAlignment="center" />
-	<eLabel position="bottom" size="220,40" text="Bottom" backgroundColor="#0044CC66" foregroundColor="#00000000" padding="10" verticalAlignment="center" />
-	<eLabel position="40,bottom" size="220,40" text="Inner bottom" backgroundColor="#00E63946" padding="10" verticalAlignment="center" />
-	<eLabel position="320,center" size="220,40" text="Center" backgroundColor="#00FFE600" foregroundColor="#00000000" padding="10" verticalAlignment="center" />
+	<eLabel position="top" size="220,40" text="Top box" font="Regular;20" backgroundColor="#0044CC66" foregroundColor="#00000000" padding="10" verticalAlignment="center" />
+	<eLabel position="40,top" size="220,40" text="Inner top box" font="Regular;20" backgroundColor="#00E63946" padding="10" verticalAlignment="center" />
+	<eLabel position="bottom" size="220,40" text="Bottom box" font="Regular;20" backgroundColor="#0044CC66" foregroundColor="#00000000" padding="10" verticalAlignment="center" />
+	<eLabel position="40,bottom" size="220,40" text="Inner bottom box" font="Regular;20" backgroundColor="#00E63946" padding="10" verticalAlignment="center" />
+	<eLabel position="320,center" size="220,40" text="Centered box" font="Regular;20" backgroundColor="#00FFE600" foregroundColor="#00000000" padding="10" verticalAlignment="center" />
 </panel>""",
             },
         ],

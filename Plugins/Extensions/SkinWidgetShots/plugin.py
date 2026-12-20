@@ -23,7 +23,7 @@
 
 from os import makedirs, system
 from os.path import dirname, exists, isdir, isfile, join
-from re import sub
+from re import findall, sub
 from traceback import print_exc
 from xml.etree.ElementTree import fromstring
 
@@ -95,8 +95,11 @@ def circularSupported():
 
 def skinXml(example):
     xml = example["xml"]
-    if not circularSupported():  # Drop ring widgets on images without orCircular.
-        xml = "\n".join(x for x in xml.split("\n") if "orCircular" not in x and "orCounterClockwise" not in x)
+    if not circularSupported():  # Drop ring widgets and labels placed on them on images without orCircular.
+        lines = xml.split("\n")
+        rings = [x for x in lines if "orCircular" in x or "orCounterClockwise" in x]
+        places = {y for x in rings for y in findall(r'position="[^"]*" size="[^"]*"', x)}
+        xml = "\n".join(x for x in lines if x not in rings and not any(y in x for y in places))
     xml = sub(r'pixmap="([\w.]+)"', lambda x: f'pixmap="{join(IMAGES_DIR, x.group(1))}"' if x.group(1) in IMAGE_FILES else x.group(0), xml)
     return xml
 
