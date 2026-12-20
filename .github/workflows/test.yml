@@ -27,6 +27,13 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Test Plugins in Enigma2
@@ -73,6 +80,9 @@ jobs:
           mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/ScreenshotTour
           cp -r "$GITHUB_WORKSPACE"/Plugins/Extensions/ScreenshotTour/* /usr/lib/enigma2/python/Plugins/Extensions/ScreenshotTour/
 
+          mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/SkinWidgetShots
+          cp -r "$GITHUB_WORKSPACE"/Plugins/Extensions/SkinWidgetShots/* /usr/lib/enigma2/python/Plugins/Extensions/SkinWidgetShots/
+
       - name: Start Xvfb
         run: |
           echo "DISPLAY=:0" >> "$GITHUB_ENV"
@@ -98,6 +108,16 @@ jobs:
             sleep 1
           done
 
+          # SkinWidgetShots starts after the tour, about 2 seconds per example.
+          echo "Waiting for skin widget screenshots to finish..."
+          for _ in $(seq 1 180); do
+            if [ -f /tmp/skinwidget_shots_done ]; then
+              echo "Skin widget screenshots finished"
+              break
+            fi
+            sleep 1
+          done
+
       - name: Stop Enigma2
         if: always()
         run: |
@@ -106,6 +126,17 @@ jobs:
 
           echo "==== ENIGMA2 LOG ===="
           cat enigma2.log
+
+      - name: Build Pages Site
+        if: always()
+        run: |
+          python3 site/build.py --shots /tmp/widgetshots --tour /tmp/shots --out _site
+
+      - name: Upload Pages Artifact
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
 
       - name: Check for Errors
         run: |
@@ -134,4 +165,23 @@ jobs:
           path: |
             /tmp/shots/*.png
             /tmp/shots/failures.log
+            /tmp/widgetshots/*.png
+            /tmp/widgetshots/failures.log
             enigma2.log
+
+  deploy:
+    name: Deploy GitHub Pages
+    needs: build
+    # Deploy even when the error check failed: the page shows what was captured.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
