@@ -87,3 +87,31 @@ jobs:
         with:
           name: display-${{ inputs.res }}
           path: /tmp/displayshots/
+
+  publish:
+    name: Publish ${{ inputs.res }}
+    needs: display
+    # Only main feeds the Pages site. Each workflow replaces only its own asset.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Download Display Screenshots
+        uses: actions/download-artifact@v4
+        with:
+          name: display-${{ inputs.res }}
+          path: shots
+
+      - name: Upload to the screenshots Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          rm -f shots/${{ inputs.res }}/*.log  # The enigma2 logs stay in the artifact only.
+          (cd shots && zip -qr "$GITHUB_WORKSPACE/${{ inputs.res }}.zip" "${{ inputs.res }}")
+          bash scripts/release-upload.sh "${{ inputs.res }}.zip"

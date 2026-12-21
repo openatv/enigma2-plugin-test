@@ -27,7 +27,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # The publish job of display-skins.yml updates the screenshots release.
 
 concurrency:
   group: display800-${{ github.ref }}

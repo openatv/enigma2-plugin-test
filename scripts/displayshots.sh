@@ -3,7 +3,8 @@
 # DisplayShots plugin take the display screenshots.
 #
 # Usage: scripts/displayshots.sh <displayNNN> <enigma2-display-skins checkout> <output dir>
-# Result: <output dir>/<skin>/*.png, summary.json and failures.log, plus <skin>.log.
+# Result: <output dir>/<skin>/*.png, summary.json and failures.log, plus <skin>.log
+# and info.json.
 
 set -u
 
@@ -71,3 +72,6 @@ for skinDir in "$SKINS"/*/; do
 done
 
 cp "$SETTINGS.orig" "$SETTINGS"
+
+# Shown on the pages: when the screenshots were taken and from which skin commit.
+printf '{"built": "%s", "skins": "%s"}\n' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$(git -C "$2" rev-parse HEAD 2>/dev/null)" > "$OUT/info.json"

@@ -24,9 +24,16 @@ Runs enigma2 from the `enigma2-testenv` image under Xvfb and checks the log for 
 ## GitHub Pages
 
 `site/build.py` builds the skin widget help page from `examples.py` and the screenshots,
-together with `tour.html` showing the ScreenshotTour screenshots and `display.html` showing
-the DisplayShots screenshots of all display skins. Examples without a screenshot are drawn
-by the browser from their XML.
+together with `tour.html` showing the ScreenshotTour screenshots and the display skin pages
+from `site/display.py`:
+
+- `display/index.html` lists all resolutions with links to every skin.
+- `display/<res>/index.html` shows every skin of one resolution with a preview and counts.
+- `display/<res>/compare.html` shows every screen side by side for all skins.
+- `display/<res>/<skin>.html` shows all screenshots of one skin, the display skin screen
+  used for each of them and the failures.
+
+Examples without a screenshot are drawn by the browser from their XML.
 
 Workflows:
 
@@ -36,8 +43,11 @@ Workflows:
   [enigma2-display-skins](https://github.com/oe-alliance/enigma2-display-skins/tree/openATV).
   They all call the reusable `display-skins.yml`. Start one by hand with "Run workflow" to
   test a single resolution.
-- `pages.yml` (Pages) runs whenever one of them finished on `main`, downloads the newest
-  screenshots of every workflow and deploys the site.
+- On `main` each of them replaces only its own asset (`tour.zip`, `display<NNN>.zip`) in the
+  `screenshots` release, see `scripts/release-upload.sh`. The workflows run independently,
+  the release always holds the newest result of every workflow and adds no commits.
+- `pages.yml` (Pages) runs whenever one of them finished on `main`, downloads all assets of
+  the `screenshots` release and deploys the site.
 
 Build it locally (browser previews only):
 

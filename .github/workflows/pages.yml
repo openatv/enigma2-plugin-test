@@ -19,8 +19,10 @@
 # SOFTWARE.
 name: Pages
 
-# Builds the GitHub Pages site from the newest screenshots of the Test workflow
-# and of every Display workflow, each time one of them finishes on main.
+# Builds the GitHub Pages site from the assets of the "screenshots" release:
+# tour.zip from Test and display<NNN>.zip from every Display workflow. Each of
+# them replaces only its own asset, so the site always shows the newest state
+# of every workflow, however they run.
 
 on:
   workflow_run:
@@ -31,7 +33,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: pages
@@ -46,23 +47,21 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@v4
 
-      - name: Download Newest Screenshots
+      - name: Download Screenshots from the Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          # artifact name, workflow file, target folder
-          fetch() {
-            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$2" --branch main --status completed --limit 1 --json databaseId --jq '.[0].databaseId')
-            if [ -z "$run" ]; then
-              echo "No run of $2 yet"
-              return
-            fi
-            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$1" -D "$3" || echo "No artifact $1 in run $run of $2"
-          }
-          fetch tour-shots test.yml input
-          for res in 96 128 140 220 255 390 400 480 720 800; do
-            fetch "display-display$res" "display$res.yml" input/display
+          mkdir -p zips input/display
+          gh release download screenshots -p "*.zip" -D zips || echo "No screenshots release yet"
+          for zip in zips/*.zip; do
+            [ -f "$zip" ] || continue
+            case "$(basename "$zip")" in
+              tour.zip) unzip -q "$zip" -d input ;;
+              display*.zip) unzip -q "$zip" -d input/display ;;
+            esac
           done
+          ls input input/display
 
       - name: Build Pages Site
         run: python3 site/build.py --shots input/widgetshots --tour input/shots --display input/display --out _site

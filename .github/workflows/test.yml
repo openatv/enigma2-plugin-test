@@ -170,3 +170,30 @@ jobs:
             /tmp/widgetshots/*.png
             /tmp/widgetshots/failures.log
             enigma2.log
+
+  publish:
+    name: Publish Screenshots
+    needs: build
+    # Only main feeds the Pages site.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Download Screenshots
+        uses: actions/download-artifact@v4
+        with:
+          name: tour-shots
+          path: shots
+
+      - name: Upload to the screenshots Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd shots && zip -qr "$GITHUB_WORKSPACE/tour.zip" .)
+          bash scripts/release-upload.sh tour.zip
