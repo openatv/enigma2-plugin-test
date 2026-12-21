@@ -151,14 +151,17 @@ def finish(results):
 def runSteps(session, remaining, results, attempts=0):
     if not isIdle(session):  # Close what the last step left open, the MessageBox of a screen included.
         if attempts < 5:
-            try:
-                closeTop(session)
-            except Exception:
-                logFailure(f"Failed to close '{session.current_dialog.__class__.__name__}':")
-            healSession(session)
+            # No healSession() here: after close() in_exec is False until processDelay()
+            # has run, healSession() would pop the closing screen too early.
+            if session.in_exec:
+                try:
+                    closeTop(session)
+                except Exception:
+                    logFailure(f"Failed to close '{session.current_dialog.__class__.__name__}':")
             later(CLOSE_DELAY, lambda: runSteps(session, remaining, results, attempts + 1))
             return
         logFailure(f"Giving up to close '{session.current_dialog.__class__.__name__}'.", trace=False)
+        healSession(session)
     if not remaining:
         finish(results)
         return
