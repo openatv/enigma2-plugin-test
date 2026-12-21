@@ -457,7 +457,7 @@ function renderAll() {
 }
 document.getElementById("herocap").textContent = (SHOTS.hero ? "Screenshot from enigma2 with the " + DATA.SKIN + " skin. " : "Browser preview drawn from the XML; fonts and anti-aliasing differ a little from a real box. ") + "Channel names and pictures are sample content.";
 const shotCount = Object.keys(SHOTS).length;
-document.getElementById("foot").innerHTML = `${shotCount ? `Screenshots taken by the SkinWidgetShots plugin in enigma2 under Xvfb with the ${esc(DATA.SKIN)} skin, ${esc(DATA.BUILT)}. Examples without a screenshot are drawn by the browser.` : "No screenshots yet: all previews are drawn by the browser."}${DATA.TOUR ? ' <a href="tour.html">Screenshots of all setup and menu screens</a>.' : ""}`;
+document.getElementById("foot").innerHTML = `${shotCount ? `Screenshots taken by the SkinWidgetShots plugin in enigma2 under Xvfb with the ${esc(DATA.SKIN)} skin, ${esc(DATA.BUILT)}. Examples without a screenshot are drawn by the browser.` : "No screenshots yet: all previews are drawn by the browser."}${DATA.TOUR ? ' <a href="tour.html">Screenshots of all setup and menu screens</a>.' : ""}${DATA.DISPLAY ? ' <a href="display.html">Screenshots of the display skins</a>.' : ""}`;
 Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(renderAll);
 
 document.addEventListener("click", e => {
