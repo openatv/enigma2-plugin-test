@@ -23,11 +23,21 @@ Runs enigma2 from the `enigma2-testenv` image under Xvfb and checks the log for 
 
 ## GitHub Pages
 
-`site/build.py` builds the skin widget help page from `examples.py` and the screenshots.
-On every push to `main` the workflow deploys it to GitHub Pages, together with `tour.html`
-showing the ScreenshotTour screenshots and `display.html` showing the DisplayShots
-screenshots of all display skins. Examples without a screenshot are drawn by the
-browser from their XML.
+`site/build.py` builds the skin widget help page from `examples.py` and the screenshots,
+together with `tour.html` showing the ScreenshotTour screenshots and `display.html` showing
+the DisplayShots screenshots of all display skins. Examples without a screenshot are drawn
+by the browser from their XML.
+
+Workflows:
+
+- `test.yml` (Test) runs the plugins and the ScreenshotTour and SkinWidgetShots screenshots.
+- `display96.yml` … `display800.yml` (Display NNN) each take the screenshots of every display
+  skin of one resolution from the `openATV` branch of
+  [enigma2-display-skins](https://github.com/oe-alliance/enigma2-display-skins/tree/openATV).
+  They all call the reusable `display-skins.yml`. Start one by hand with "Run workflow" to
+  test a single resolution.
+- `pages.yml` (Pages) runs whenever one of them finished on `main`, downloads the newest
+  screenshots of every workflow and deploys the site.
 
 Build it locally (browser previews only):
 

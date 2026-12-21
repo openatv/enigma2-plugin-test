@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -170,108 +170,3 @@ jobs:
             /tmp/widgetshots/*.png
             /tmp/widgetshots/failures.log
             enigma2.log
-
-  display:
-    name: Display skins ${{ matrix.res }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-
-    strategy:
-      fail-fast: false
-      matrix:
-        res: [display96, display128, display140, display220, display255, display390, display400, display480, display720, display800]
-
-    container:
-      image: ghcr.io/openatv/enigma2-testenv/enigma2-testenv:latest
-      options: --user root
-
-    steps:
-      - name: Checkout Repo
-        uses: actions/checkout@v4
-
-      - name: Checkout Display Skins
-        run: git clone --depth 1 https://github.com/oe-alliance/enigma2-display-skins.git /tmp/enigma2-display-skins
-
-      - name: Install Plugin
-        run: |
-          for plugin in DisplayShots DemoData; do
-            mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/$plugin
-            cp -r "$GITHUB_WORKSPACE"/Plugins/Extensions/$plugin/* /usr/lib/enigma2/python/Plugins/Extensions/$plugin/
-          done
-
-      - name: Start Xvfb
-        run: |
-          echo "DISPLAY=:0" >> "$GITHUB_ENV"
-          Xvfb :0 -ac -screen 0 1280x720x24 &
-          sleep 2
-
-      - name: Take Display Screenshots
-        run: bash scripts/displayshots.sh ${{ matrix.res }} /tmp/enigma2-display-skins /tmp/displayshots/${{ matrix.res }}
-
-      - name: Show Failures
-        if: always()
-        run: |
-          for log in /tmp/displayshots/${{ matrix.res }}/*/failures.log; do
-            [ -f "$log" ] || continue
-            echo "==== $log ===="
-            cat "$log"
-          done
-          grep -l -E "Traceback|Segmentation fault" /tmp/displayshots/${{ matrix.res }}/*.log || true
-
-      - name: Upload Display Screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: display-${{ matrix.res }}
-          path: /tmp/displayshots/
-
-  site:
-    name: Build GitHub Pages
-    needs: [build, display]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-
-    steps:
-      - name: Checkout Repo
-        uses: actions/checkout@v4
-
-      - name: Download Screenshots
-        uses: actions/download-artifact@v4
-        with:
-          name: tour-shots
-          path: input
-        continue-on-error: true
-
-      - name: Download Display Screenshots
-        uses: actions/download-artifact@v4
-        with:
-          pattern: display-*
-          path: input/display
-          merge-multiple: true
-        continue-on-error: true
-
-      - name: Build Pages Site
-        run: python3 site/build.py --shots input/widgetshots --tour input/shots --display input/display --out _site
-
-      - name: Upload Pages Artifact
-        if: ${{ github.event_name != 'pull_request' }}
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-  deploy:
-    name: Deploy GitHub Pages
-    needs: site
-    # Deploy even when a test failed: the page shows what was captured.
-    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4

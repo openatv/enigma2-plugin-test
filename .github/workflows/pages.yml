@@ -1,0 +1,88 @@
+# Copyright (c) 2026 jbleyel
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+name: Pages
+
+# Builds the GitHub Pages site from the newest screenshots of the Test workflow
+# and of every Display workflow, each time one of them finishes on main.
+
+on:
+  workflow_run:
+    workflows: [ "Test", "Display 96", "Display 128", "Display 140", "Display 220", "Display 255", "Display 390", "Display 400", "Display 480", "Display 720", "Display 800" ]
+    types: [ completed ]
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  site:
+    name: Build GitHub Pages
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Download Newest Screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # artifact name, workflow file, target folder
+          fetch() {
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$2" --branch main --status completed --limit 1 --json databaseId --jq '.[0].databaseId')
+            if [ -z "$run" ]; then
+              echo "No run of $2 yet"
+              return
+            fi
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$1" -D "$3" || echo "No artifact $1 in run $run of $2"
+          }
+          fetch tour-shots test.yml input
+          for res in 96 128 140 220 255 390 400 480 720 800; do
+            fetch "display-display$res" "display$res.yml" input/display
+          done
+
+      - name: Build Pages Site
+        run: python3 site/build.py --shots input/widgetshots --tour input/shots --display input/display --out _site
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy GitHub Pages
+    needs: site
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

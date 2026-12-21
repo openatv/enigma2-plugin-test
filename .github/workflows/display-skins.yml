@@ -1,0 +1,89 @@
+# Copyright (c) 2026 jbleyel
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+name: Display Skins
+
+# Reusable workflow: takes the display screenshots of every skin of one
+# resolution from enigma2-display-skins. Called by display<NNN>.yml.
+
+on:
+  workflow_call:
+    inputs:
+      res:
+        description: display folder, e.g. display400
+        required: true
+        type: string
+      branch:
+        description: branch of enigma2-display-skins
+        required: false
+        type: string
+        default: openATV
+
+permissions:
+  contents: read
+
+jobs:
+  display:
+    name: Display skins ${{ inputs.res }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    container:
+      image: ghcr.io/openatv/enigma2-testenv/enigma2-testenv:latest
+      options: --user root
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Checkout Display Skins
+        run: git clone --depth 1 -b "${{ inputs.branch }}" https://github.com/oe-alliance/enigma2-display-skins.git /tmp/enigma2-display-skins
+
+      - name: Install Plugins
+        run: |
+          for plugin in DisplayShots DemoData; do
+            mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/$plugin
+            cp -r "$GITHUB_WORKSPACE"/Plugins/Extensions/$plugin/* /usr/lib/enigma2/python/Plugins/Extensions/$plugin/
+          done
+
+      - name: Start Xvfb
+        run: |
+          echo "DISPLAY=:0" >> "$GITHUB_ENV"
+          Xvfb :0 -ac -screen 0 1280x720x24 &
+          sleep 2
+
+      - name: Take Display Screenshots
+        run: bash scripts/displayshots.sh "${{ inputs.res }}" /tmp/enigma2-display-skins "/tmp/displayshots/${{ inputs.res }}"
+
+      - name: Show Failures
+        if: always()
+        run: |
+          for log in /tmp/displayshots/${{ inputs.res }}/*/failures.log; do
+            [ -f "$log" ] || continue
+            echo "==== $log ===="
+            cat "$log"
+          done
+          grep -l -E "Traceback|Segmentation fault" /tmp/displayshots/${{ inputs.res }}/*.log || true
+
+      - name: Upload Display Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: display-${{ inputs.res }}
+          path: /tmp/displayshots/
