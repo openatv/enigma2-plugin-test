@@ -80,6 +80,9 @@ jobs:
           mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/ScreenshotTour
           cp -r "$GITHUB_WORKSPACE"/Plugins/Extensions/ScreenshotTour/* /usr/lib/enigma2/python/Plugins/Extensions/ScreenshotTour/
 
+          mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/DemoData
+          cp -r "$GITHUB_WORKSPACE"/Plugins/Extensions/DemoData/* /usr/lib/enigma2/python/Plugins/Extensions/DemoData/
+
           mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/SkinWidgetShots
           cp -r "$GITHUB_WORKSPACE"/Plugins/Extensions/SkinWidgetShots/* /usr/lib/enigma2/python/Plugins/Extensions/SkinWidgetShots/
 
@@ -93,6 +96,7 @@ jobs:
         run: |
           mkdir -p /dev/input
           export ENIGMA_DEBUG_LVL=5
+          export ENIGMA_DEMO_DATA=1
 
           echo "Starting Enigma2..."
           enigma2 > enigma2.log 2>&1 &
@@ -190,8 +194,10 @@ jobs:
 
       - name: Install Plugin
         run: |
-          mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/DisplayShots
-          cp -r "$GITHUB_WORKSPACE"/Plugins/Extensions/DisplayShots/* /usr/lib/enigma2/python/Plugins/Extensions/DisplayShots/
+          for plugin in DisplayShots DemoData; do
+            mkdir -p /usr/lib/enigma2/python/Plugins/Extensions/$plugin
+            cp -r "$GITHUB_WORKSPACE"/Plugins/Extensions/$plugin/* /usr/lib/enigma2/python/Plugins/Extensions/$plugin/
+          done
 
       - name: Start Xvfb
         run: |

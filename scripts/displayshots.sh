@@ -48,7 +48,7 @@ for skinDir in "$SKINS"/*/; do
 	printf '\nconfig.skin.display_skin=%s/skin_display.xml\n' "$name" >> "$SETTINGS"
 	rm -f "$DONE_FILE" /tmp/lcd.png
 
-	ENIGMA_FAKE_LCD="$SIZE" DISPLAYSHOTS_DIR="$OUT/$name" ENIGMA_DEBUG_LVL=4 enigma2 > "$OUT/$name.log" 2>&1 &
+	ENIGMA_DEMO_DATA=1 ENIGMA_FAKE_LCD="$SIZE" DISPLAYSHOTS_DIR="$OUT/$name" ENIGMA_DEBUG_LVL=4 enigma2 > "$OUT/$name.log" 2>&1 &
 	pid=$!
 	for _ in $(seq 1 120); do
 		[ -f "$DONE_FILE" ] && break
